@@ -1,5 +1,3 @@
-/* Connects the Clearance Tracker to Firebase Firestore so everyone sees the same live data.
-   1) Paste your firebaseConfig below.  2) Keep this file next to index.html. */
 (function () {
   'use strict';
 
