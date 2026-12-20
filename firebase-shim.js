@@ -1,25 +1,15 @@
+/* Connects the Clearance Tracker to Firebase Firestore so everyone sees the same live data. */
 (function () {
   'use strict';
 
-  // // Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyDfkBZhExtEGbp6mLu6KtLNr5P_hvZT0B4",
-  authDomain: "hr-clearance-tracker.firebaseapp.com",
-  projectId: "hr-clearance-tracker",
-  storageBucket: "hr-clearance-tracker.firebasestorage.app",
-  messagingSenderId: "302367525374",
-  appId: "1:302367525374:web:021ea497dac590106dd8af"
-};
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
+  const firebaseConfig = {
+    apiKey: "AIzaSyDfkBZhExtEGbp6mLu6KtLNr5P_hvZT0B4",
+    authDomain: "hr-clearance-tracker.firebaseapp.com",
+    projectId: "hr-clearance-tracker",
+    storageBucket: "hr-clearance-tracker.firebasestorage.app",
+    messagingSenderId: "302367525374",
+    appId: "1:302367525374:web:021ea497dac590106dd8af"
   };
-  // ============================================================================================
 
   firebase.initializeApp(firebaseConfig);
   const fs = firebase.firestore();
@@ -59,7 +49,6 @@ const app = initializeApp(firebaseConfig);
     }
   };
 
-  // No login: each browser just gets a random ID so "last edited" can be tracked.
   const user = {
     id: async function () {
       let id = null;
