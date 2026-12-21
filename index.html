@@ -147,7 +147,7 @@ tr.late td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
 .toast button{margin-left:14px;background:none;border:0;color:inherit;text-decoration:underline;font-weight:700;padding:0}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 14px;border-radius:8px;z-index:40;font-size:13px;max-width:calc(100% - 32px)}
 .banner{background:var(--warn-soft);color:var(--warn);border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:13px}
-@media(prefers-reduced-motion:no-preference){.drawer{animation:in .18s ease-out}@keyframes in{from{transform:translateX(24px);opacity:0}}}
+
 /* premium pass */
 .hero{background:linear-gradient(120deg,#1b2b3e 0%,#2a3c50 55%,#1e5b87 135%);color:#fff;border-radius:14px;padding:20px 22px 0;margin:14px 0 16px;box-shadow:0 10px 26px rgba(27,43,62,.2);position:relative}
 .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;border-radius:0 0 14px 14px;background:linear-gradient(90deg,var(--brand-green),var(--brand-blue))}
@@ -285,8 +285,7 @@ input[type=checkbox]{width:auto!important;padding:0!important;accent-color:var(-
 'use strict';
 const ORDER=['hr','sa','phr','ga','pay','bill','afz','chq','set'];
 const RECV=k=>k==='hr'||k==='phr';
-const SHORT={hr:'Clearance file',sa:'Sales Admin',be:'Business Excellence'
-,it:'IT',aft:'A&F (Talha)',phr:'Pharma HR',ga:'Group Accounts',pay:'Payroll',bill:'Settlement bill',afz:'A&F (Tazul)',chq:'Cheque / Receipt',set:'Settlement'};
+const SHORT={hr:'Clearance file',sa:'Sales Admin',be:'Business Excellence',it:'IT',aft:'A&F (Talha)',phr:'Pharma HR',ga:'Group Accounts',pay:'Payroll',bill:'Settlement bill',afz:'A&F (Tazul)',chq:'Cheque / Receipt',set:'Settlement'};
 const COMPANY={pharma:'DBL Pharma',healthcare:'DBL Healthcare'};
 function sname(k,co,r){
   if(k==='chq')return r&&r.bt==='Negative'?'Employee Payment (Bank Receipt)':'Cheque';
@@ -665,7 +664,7 @@ function renderDrawer(){
   a.vord.forEach((k,i)=>{
     let c='step';
     if(a.completed||i<a.li)c+=' d';else if(i===a.li)c+=' c'+(a.overdue?' o':'');
-    stepper.append(h('button',{type:'button',class:c,onclick:()=>{V.exp.add(k);renderDrawer();setTimeout(()=>{const e=$('st-'+k);if(e)e.scrollIntoView({block:'nearest',behavior:'smooth'})},30)}},sshort(k,co,r)));
+    stepper.append(h('button',{type:'button',class:c,onclick:()=>{V.exp.add(k);renderDrawer();setTimeout(()=>{const e=$('st-'+k);if(e)e.scrollIntoView({block:'nearest',behavior:'auto'})},30)}},sshort(k,co,r)));
   });
   top.append(h('div',{style:'margin-top:10px'},stepper));
   const row=h('div',{class:'cta-row'});
