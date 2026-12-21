@@ -177,6 +177,7 @@ header.top{padding:0 0 14px}
 .rep .hl{border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:8px;padding:10px 12px;background:var(--bad-soft);margin-top:12px}
 .rep .hl b{font-size:18px}.rep td.l,.rep th.l{text-align:left}
 .banner button{margin-left:8px}
+.prog i.c.h{background:var(--warn)}
 .modal.wide{width:min(860px,calc(100% - 24px));max-height:88vh;overflow:auto;align-content:start}
 .rep h4{margin:14px 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .rep table{width:100%;border-collapse:collapse;font-size:13.5px}
@@ -281,12 +282,14 @@ input[type=checkbox]{width:auto!important;padding:0!important;accent-color:var(-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 (function(){
+'use strict';
 const ORDER=['hr','sa','phr','ga','pay','bill','afz','chq','set'];
 const RECV=k=>k==='hr'||k==='phr';
-const SHORT={hr:'Clearance file',sa:'Sales Admin',be:'Business Excellence',it:'IT',aft:'A&F (Talha)',phr:'Pharma HR',ga:'Group Accounts',pay:'Payroll',bill:'Settlement bill',afz:'A&F (Tazul)',chq:'Cheque / Receipt',set:'Settlement'};
+const SHORT={hr:'Clearance file',sa:'Sales Admin',be:'Business Excellence'
+,it:'IT',aft:'A&F (Talha)',phr:'Pharma HR',ga:'Group Accounts',pay:'Payroll',bill:'Settlement bill',afz:'A&F (Tazul)',chq:'Cheque / Receipt',set:'Settlement'};
 const COMPANY={pharma:'DBL Pharma',healthcare:'DBL Healthcare'};
 function sname(k,co,r){
-  if(k==='chq')return r&&r.bt==='Negative'?'Bank Receipt':'Cheque';
+  if(k==='chq')return r&&r.bt==='Negative'?'Employee Payment (Bank Receipt)':'Cheque';
   if(k==='set')return 'Settlement';
   if(k==='sa') return co==='healthcare'?'Pronoy':'Sales Admin (Ashik)';
   return {hr:'Clearance file',be:'Business Excellence (Dabo Prasad)',it:'IT (Concern)',aft:'Accounts & Finance (Talha)',phr:'Pharma HR',ga:'Group Accounts',pay:'Payroll',bill:'Settlement Bill Details',afz:'Accounts & Finance (Tazul)',chq:'Cheque'}[k];
@@ -326,6 +329,9 @@ function schedule(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;rebuild()
 const CALLS=[['pending','Pending'],['called','Called'],['unreachable','Unreachable']];
 const isNeg=r=>r.bt==='Negative';
 const effSet=r=>r.ss?r.ss:((r.sd||r.stl)?'done':'pending');
+const NEG_ORDER=['hr','sa','phr','ga','pay','bill','chq','afz','set'];
+const orderOf=r=>isNeg(r)?NEG_ORDER:ORDER;
+const isHold=r=>isNeg(r)&&!r.rd&&effSet(r)!=='done';
 function hasBill(r){return !!(r.bt||(r.ba!=null&&r.ba!==''))}
 function callStatus(r){
   if(r.cs)return r.cs;
@@ -356,23 +362,28 @@ function datesOf(r,k){
   const s=stOf(r,k);return [s.r,s.s].filter(x=>ISO.test(x||''));
 }
 function analyze(r){
+  const ord=orderOf(r),ci=ord.indexOf('chq');
   let last=-1;
-  ORDER.forEach((k,i)=>{if(has(r,k))last=i});
-  let idx=last<0?0:(done(r,ORDER[last])?last+1:last);
+  ord.forEach((k,i)=>{if(has(r,k))last=i});
+  let li=last<0?0:(done(r,ord[last])?last+1:last);
   const completed=effSet(r)==='done';
+  const hold=!completed&&isHold(r);
+  if(hold&&li>ci)li=ci;
+  const vord=hold?ord.slice(0,ci+1):ord;
   let state='unsent',since=null;
   if(!completed){
-    const k=ORDER[idx];
+    const k=ord[li];
     const s=stOf(r,k);
     if(k!=='bill'&&k!=='chq'&&k!=='set'&&s.s&&s.s!=='N/A'){state='with';since=ISO.test(s.s)?s.s:null}
     else if(has(r,k)){state='with'}
     if(!since){
-      for(let j=idx-1;j>=0&&!since;j--){const d=datesOf(r,ORDER[j]);if(d.length)since=d[0]}
+      for(let j=li-1;j>=0&&!since;j--){const d=datesOf(r,ord[j]);if(d.length)since=d[0]}
     }
   }
   const days=completed?null:daysSince(since);
-  const stale=!completed&&days!=null&&days>STALE;
-  return{idx,completed,state,since,days,stale,overdue:!completed&&!stale&&days!=null&&days>thr};
+  const stale=!completed&&!hold&&days!=null&&days>STALE;
+  const idx=li>=ord.length?ORDER.length:ORDER.indexOf(ord[li]);
+  return{idx,li,vord,hold,completed,state,since,days,stale,overdue:!completed&&!hold&&!stale&&days!=null&&days>thr};
 }
 function allDates(r){const o=[],st=r.st||{};for(const k in st)['s','r'].forEach(f=>{if(ISO.test((st[k]||{})[f]||''))o.push(st[k][f])});['bc','ci','crd','rd','sd','pre'].forEach(f=>{if(ISO.test(r[f]||''))o.push(r[f])});return o.sort()}
 function fileDate(r,basis){
@@ -406,6 +417,7 @@ function matches(x,skipDept){
   if(V.status==='progress'&&a.completed)return false;
   if(V.status==='overdue'&&!a.overdue)return false;
   if(V.status==='stale'&&!a.stale)return false;
+  if(V.status==='hold'&&!a.hold)return false;
   if(V.status==='done'&&!a.completed)return false;
   if(!skipDept&&V.dept){if(V.dept==='set'){if(!a.completed)return false}else if(a.completed||ORDER[a.idx]!==V.dept)return false}
   if(V.dup&&!DUPS.has(x.key))return false;
@@ -470,7 +482,7 @@ function fillSel(el,opts,val){
 function renderFilters(){
   const list=inCo();
   const zones=[...new Set(list.map(x=>x.r.z||'').filter(Boolean))].sort(),types=[...new Set(list.map(x=>x.r.ft||'').filter(Boolean))].sort();
-  fillSel($('fStatus'),[['all','No filter (all files)'],['progress','In progress'],['overdue','Overdue only'],['stale','No movement 180+ days'],['done','Completed']],V.status);
+  fillSel($('fStatus'),[['all','No filter (all files)'],['progress','In progress'],['overdue','Overdue only'],['stale','No movement 180+ days'],['hold','On hold: awaiting employee payment'],['done','Completed']],V.status);
   fillSel($('fDept'),[['','Any department'],...ORDER.map(k=>[k,k==='set'?'Completed':sshort(k,V.co)])],V.dept);
   fillSel($('fZone'),[['','All zones'],...zones.map(z=>[z,z])],V.zone);
   fillSel($('fType'),[['','All file types'],...types.map(z=>[z,z])],V.type);
@@ -480,10 +492,10 @@ function renderFilters(){
 }
 function progress(a,r){
   const p=h('div',{class:'prog'});
-  ORDER.forEach((k,i)=>{
+  a.vord.forEach((k,i)=>{
     let c='';
-    if(a.completed||i<a.idx)c=(stOf(r,k).s==='N/A'||stOf(r,k).r==='N/A')?'s':'d';
-    else if(i===a.idx)c='c'+(a.overdue?' o':'');
+    if(a.completed||i<a.li)c=(stOf(r,k).s==='N/A'||stOf(r,k).r==='N/A')?'s':'d';
+    else if(i===a.li)c='c'+(a.overdue?' o':a.hold?' h':'');
     p.append(h('i',{class:c,title:sshort(k,'pharma')}));
   });
   return p;
@@ -499,6 +511,7 @@ function actionFor(key){
   if(!a||!x||a.completed)return null;
   const k=ORDER[a.idx];
   if(k==='bill')return{label:'Add bill details',open:true};
+  if(k==='chq'&&a.hold)return{label:'Mark payment received',pay:true};
   if(k==='chq')return{label:isNeg(x.r)?'Record bank receipt':'Record cheque',open:true};
   if(k==='set')return{label:'Mark settled',settle:true};
   const s=stOf(x.r,k);
@@ -509,6 +522,7 @@ function quick(key){
   const act=actionFor(key);if(!act)return;
   if(act.open){openRec(key);return}
   if(act.settle){settle(key);return}
+  if(act.pay){const xx=ALL.find(z=>z.key===key),old=(xx&&xx.r.rd)||'';save(key,{rd:todayISO()});toast('Payment recorded. The file moves on to the next step.',{label:'Undo',fn:()=>save(key,{rd:old})});return}
   const x=ALL.find(z=>z.key===key),a=ANA.get(key),k=ORDER[a.idx],t=todayISO();
   const old=stOf(x.r,k)[act.f]||'';
   setSt(key,k,act.f,t);
@@ -540,6 +554,7 @@ function renderTable(){
     const a=ANA.get(x.key),r=x.r;
     let loc;
     if(a.completed)loc=h('span',{class:'pill ok',text:'Completed'});
+    else if(a.hold)loc=h('span',{},h('span',{class:'pill warn',text:'On hold'}),h('div',{class:'fine',text:'Waiting for employee payment'+(r.ba!=null&&r.ba!==''?' · '+money(Math.abs(r.ba))+' BDT':'')}));
     else{
       loc=h('span',{},h('span',{class:'pill '+(a.overdue?'bad':a.stale?'mute':'')},sshort(ORDER[a.idx],x.co,x.r)),
         h('div',{class:'fine',text:a.state==='with'?(a.since?(RECV(ORDER[a.idx])?'Received ':'Sent ')+fmt(a.since):'With department'):(a.since?'Ready since '+fmt(a.since):'Not yet sent')}));
@@ -643,27 +658,28 @@ function renderDrawer(){
   if(!V.exp)V.exp=new Set();
   const r=x.r,a=ANA.get(x.key),dis=!canWrite,key=x.key,co=x.co;
   const body=h('div',{class:'db'});
-  const stat=a.completed?'Completed':'At '+sshort(ORDER[a.idx],co,r)+(a.days!=null?' for '+a.days+' days':'');
+  const stat=a.completed?'Completed':a.hold?'On hold: waiting for employee payment'+(a.days!=null?' for '+a.days+' days':''):'At '+sshort(ORDER[a.idx],co,r)+(a.days!=null?' for '+a.days+' days':'');
   const act=actionFor(key);
-  const top=h('div',{class:'panel'},h('div',{class:'sh',style:'display:flex;justify-content:space-between;gap:8px;align-items:center'},h('b',{text:stat}),a.overdue?h('span',{class:'pill bad',text:'Overdue'}):a.stale?h('span',{class:'pill mute',text:'No movement 180+ days'}):null));
+  const top=h('div',{class:'panel'},h('div',{class:'sh',style:'display:flex;justify-content:space-between;gap:8px;align-items:center'},h('b',{text:stat}),a.hold?h('span',{class:'pill warn',text:'On hold'}):a.overdue?h('span',{class:'pill bad',text:'Overdue'}):a.stale?h('span',{class:'pill mute',text:'No movement 180+ days'}):null));
   const stepper=h('div',{class:'stepper'});
-  ORDER.forEach((k,i)=>{
+  a.vord.forEach((k,i)=>{
     let c='step';
-    if(a.completed||i<a.idx)c+=' d';else if(i===a.idx)c+=' c'+(a.overdue?' o':'');
+    if(a.completed||i<a.li)c+=' d';else if(i===a.li)c+=' c'+(a.overdue?' o':'');
     stepper.append(h('button',{type:'button',class:c,onclick:()=>{V.exp.add(k);renderDrawer();setTimeout(()=>{const e=$('st-'+k);if(e)e.scrollIntoView({block:'nearest',behavior:'smooth'})},30)}},sshort(k,co,r)));
   });
   top.append(h('div',{style:'margin-top:10px'},stepper));
   const row=h('div',{class:'cta-row'});
   if(act)row.append(h('button',{type:'button',class:'btn primary cta',disabled:dis,onclick:()=>quick(key)},act.label));
-  if(!a.completed)row.append(h('button',{type:'button',class:'btn cta',disabled:dis,onclick:()=>settle(key)},'Mark file settled'));
+  if(!a.completed&&!a.hold)row.append(h('button',{type:'button',class:'btn cta',disabled:dis,onclick:()=>settle(key)},'Mark file settled'));
   if(row.children.length)top.append(row);
   if(!a.completed)top.append(h('div',{style:'margin-top:10px'},textField('f-dr','Reason for delay (shown in the report)',r.dr,v=>setTop(key,'dr',v),dis)));
+  if(a.hold)top.append(h('p',{class:'fine',style:'margin:10px 0 0;color:var(--warn)',text:'Clearance is paused. The settlement amount is negative, so the employee must pay first. Accounts & Finance (Tazul) and the later steps stay hidden until the payment date is recorded.'}));
   top.append(h('p',{class:'fine',style:'margin:10px 0 0',text:'Sent is the date the file went to the department. Received is the date it came back. Changes save as you go.'}));
   body.append(top);
-  ORDER.forEach((k,i)=>{
-    const cur=!a.completed&&a.idx===i,openIt=cur||V.exp.has(k);
-    const head=h('div',{class:'sh',onclick:()=>{if(V.exp.has(k))V.exp.delete(k);else V.exp.add(k);renderDrawer()}},h('b',{text:sname(k,co,r)}),stateChip(r,k,a,i));
-    const sec=h('section',{class:'stage'+(cur?' cur':'')+((a.completed||i<a.idx)&&!cur?' dn':'')+(openIt?'':' col'),id:'st-'+k},head);
+  a.vord.forEach((k,i)=>{
+    const cur=!a.completed&&a.li===i,openIt=cur||V.exp.has(k);
+    const head=h('div',{class:'sh',onclick:()=>{if(V.exp.has(k))V.exp.delete(k);else V.exp.add(k);renderDrawer()}},h('b',{text:sname(k,co,r)}),stateChip(r,k,a,ORDER.indexOf(k)));
+    const sec=h('section',{class:'stage'+(cur?' cur':'')+((a.completed||i<a.li)&&!cur?' dn':'')+(openIt?'':' col'),id:'st-'+k},head);
     if(!openIt){sec.append(h('p',{class:'sum',text:stageSummary(r,k)}));body.append(sec);return}
     if(k==='bill'){
       const cv=callStatus(r);
@@ -675,9 +691,10 @@ function renderDrawer(){
           dateField('f-bc','Called on',r.bc,v=>setTop(key,'bc',v),dis),
           textField('f-bm','Remark (if any)',r.bm,v=>setTop(key,'bm',v),dis)));
     }else if(k==='chq'&&isNeg(r)){
-      sec.append(h('p',{class:'fine',style:'margin:0',text:'Amount is negative, so the employee pays the company. Record the bank receipt here.'}),
+      sec.append(h('p',{class:'fine',style:'margin:0',text:a.hold?'On hold: the employee must pay this amount before the file moves on. Accounts & Finance (Tazul) stays hidden until the payment date below is recorded.':'Amount is negative, so the employee pays the company. Record the bank receipt here.'}),
+        a.hold?h('div',{class:'cta-row'},h('button',{type:'button',class:'btn primary',id:'payBtn',disabled:dis,onclick:()=>setTop(key,'rd',todayISO())},'Mark payment received today')):null,
         amtField(key,r,dis,'Amount received (BDT)'),
-        h('div',{class:'g2'},textField('f-rb','Bank name',r.rb,v=>setTop(key,'rb',v),dis),textField('f-rv','Voucher no.',r.rv,v=>setTop(key,'rv',v),dis),dateField('f-rd','Date',r.rd,v=>setTop(key,'rd',v),dis)));
+        h('div',{class:'g2'},textField('f-rb','Bank name',r.rb,v=>setTop(key,'rb',v),dis),textField('f-rv','Voucher no.',r.rv,v=>setTop(key,'rv',v),dis),dateField('f-rd','Payment date',r.rd,v=>setTop(key,'rd',v),dis)));
     }else if(k==='chq'){
       sec.append(h('label',{class:'chk',for:'f-cna'},h('input',{id:'f-cna',type:'checkbox',checked:!!r.cna,disabled:dis,onchange:e=>setTop(key,'cna',e.target.checked?1:'')}),'No cheque needed'),
         h('div',{class:'g2'},textField('f-cn','Cheque number',r.cn,v=>setTop(key,'cn',v),dis),amtField(key,r,dis,'Cheque amount (BDT)'),dateField('f-ci','Issue date',r.ci,v=>setTop(key,'ci',v),dis),dateField('f-ce','Expiry date',r.ce,v=>setTop(key,'ce',v),dis)),
@@ -780,7 +797,7 @@ function makeSheet(list,co){
   g.push('REMARKS');hd.push('Remarks');
   const rows=list.map(x=>{
     const r=x.r,a=ANA.get(x.key);
-    const row=[r.sl||'',/^\d+$/.test(r.eid||'')?Number(r.eid):(r.eid||''),r.n||'',ftLabel(r.ft)+(r.stl?' (settled)':''),r.z||'',a.completed?'Completed':sshort(ORDER[a.idx],x.co),a.days==null?'':a.days];
+    const row=[r.sl||'',/^\d+$/.test(r.eid||'')?Number(r.eid):(r.eid||''),r.n||'',ftLabel(r.ft)+(r.stl?' (settled)':''),r.z||'',a.completed?'Completed':a.hold?'On hold (awaiting payment)':sshort(ORDER[a.idx],x.co),a.days==null?'':a.days];
     ORDER.forEach(k=>{
       if(k==='bill'){const c=callStatus(r);row.push(r.bt||'',r.ba==null||r.ba===''?'':Number(r.ba),c?c[0].toUpperCase()+c.slice(1):'',XD(r.bc),r.bm||'')}
       else if(k==='chq')row.push(r.cn||'',r.ca==null||r.ca===''?'':Number(r.ca),XD(r.ci),XD(r.ce),r.cr?'Yes':'',XD(r.crd),r.cna?'Yes':'',r.rb||'',r.rv||'',XD(r.rd));
@@ -820,7 +837,7 @@ function chqStatus(r){
 }
 const reasonOf=(r,k)=>String(r.dr||stOf(r,k).c||'').trim();
 function reportData(list){
-  const o={n:list.length,done:0,od:0,open:[],g:ORDER.map(()=>({n:0,o:0,d:0,dn:0,reasons:new Map()})),pos:{n:0,sum:0},neg:{n:0,sum:0},cw:{n:0,sum:0}};
+  const o={n:list.length,done:0,od:0,open:[],g:ORDER.map(()=>({n:0,o:0,d:0,dn:0,reasons:new Map()})),pos:{n:0,sum:0},neg:{n:0,sum:0},cw:{n:0,sum:0},hold:{n:0,sum:0}};
   list.forEach(x=>{
     const r=x.r,a=ANA.get(x.key);
     if(a.completed)o.done++;else{
@@ -830,6 +847,7 @@ function reportData(list){
       o.open.push({x,k,days:a.days,overdue:a.overdue,reason:rs});
     }
     const amt=Math.abs(Number(r.ba))||0;
+    if(a.hold){o.hold.n++;o.hold.sum+=amt}
     if(r.bt==='Positive'){o.pos.n++;o.pos.sum+=amt}else if(r.bt==='Negative'){o.neg.n++;o.neg.sum+=amt}
     if(chqStatus(r)==='Issued, not received'||chqStatus(r)==='Issued, expired'){o.cw.n++;o.cw.sum+=Number(r.ca)||0}
   });
@@ -839,7 +857,7 @@ function topReason(s){let b='',c=0;s.reasons.forEach((v,k)=>{if(v>c){b=k;c=v}});
 function depRows(o,co){return ORDER.map((k,i)=>({k,name:sshort(k,co||'pharma'),s:o.g[i]})).filter(d=>d.s.n).sort((a,b)=>b.s.n-a.s.n)}
 function reportSheets(list){
   const o=reportData(list),dr=depRows(o),top=dr[0];
-  const sum=[['Item','Value'],['Total files',o.n],['In progress',o.open.length],['Completed',o.done],['Overdue',o.od],['Most files waiting at',top?top.name:'-'],['Files waiting there',top?top.s.n:0],['Positive bills (pay employee), files',o.pos.n],['Positive bills, BDT',o.pos.sum],['Negative bills (collect), files',o.neg.n],['Negative bills, BDT',o.neg.sum],['Cheques not yet received, files',o.cw.n],['Cheques not yet received, BDT',o.cw.sum]];
+  const sum=[['Item','Value'],['Total files',o.n],['In progress',o.open.length],['Completed',o.done],['Overdue',o.od],['Most files waiting at',top?top.name:'-'],['Files waiting there',top?top.s.n:0],['Positive bills (pay employee), files',o.pos.n],['Positive bills, BDT',o.pos.sum],['Negative bills (collect), files',o.neg.n],['Negative bills, BDT',o.neg.sum],['On hold, waiting for employee payment, files',o.hold.n],['On hold, BDT',o.hold.sum],['Cheques not yet received, files',o.cw.n],['Cheques not yet received, BDT',o.cw.sum]];
   const wd=[['Department','Files waiting','Overdue','Average days waiting','Main reason']];dr.forEach(d=>wd.push([d.name,d.s.n,d.s.o,d.s.dn?Math.round(d.s.d/d.s.dn):'',topReason(d.s)]));
   const of=[['Company','SL','ID','Name','Waiting at','Days waiting','Overdue','Reason']];
   o.open.sort((a,b)=>(b.days??-1)-(a.days??-1)).forEach(f=>{const r=f.x.r;of.push([COMPANY[f.x.co],r.sl||'',/^\d+$/.test(r.eid||'')?Number(r.eid):(r.eid||''),r.n||'',sshort(f.k,f.x.co,r),f.days==null?'':f.days,f.overdue?'Yes':'',f.reason])});
@@ -864,7 +882,7 @@ function openReport(){
       h('h4',{text:'10 longest waiting files'}),
       longest.length?tbl(['Name',{t:'ID',l:1},{t:'Waiting at',l:1},'Days',{t:'Reason',l:1}],longest.map(f=>[f.x.r.n||'(no name)',f.x.r.eid||'',sshort(f.k,f.x.co,f.x.r),f.days,f.reason||'–'])):h('p',{class:'fine',text:'None.'}),
       h('h4',{text:'Payments'}),
-      tbl(['Item','Files','Amount (BDT)'],[['To pay employees (positive)',o.pos.n,money(o.pos.sum)],['To collect from employees (negative)',o.neg.n,money(o.neg.sum)],['Cheques issued, not yet received',o.cw.n,money(o.cw.sum)]]));
+      tbl(['Item','Files','Amount (BDT)'],[['To pay employees (positive)',o.pos.n,money(o.pos.sum)],['To collect from employees (negative)',o.neg.n,money(o.neg.sum)],['On hold: waiting for employee payment',o.hold.n,money(o.hold.sum)],['Cheques issued, not yet received',o.cw.n,money(o.cw.sum)]]));
   };
   const sel=h('select',{id:'r-sc',onchange:e=>{scope=e.target.value;draw()}},opt('pharma','DBL Pharma',scope==='pharma'),opt('healthcare','DBL Healthcare',scope==='healthcare'),opt('all','Both companies',scope==='all'));
   const modal=h('div',{class:'modal wide rep',role:'dialog','aria-label':'Report'},
