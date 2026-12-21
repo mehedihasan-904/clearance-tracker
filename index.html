@@ -238,6 +238,7 @@ input[type=checkbox]{width:auto!important;padding:0!important;accent-color:var(-
         </div></span>
       <button class="btn" id="reportBtn" type="button">Report</button>
       <button class="btn" id="bulkBtn" type="button">Bulk upload</button>
+      <button class="btn" id="dataBtn" type="button">Full data</button>
       <button class="btn primary" id="addBtn" type="button">Add file</button>
     </div>
   </header>
@@ -280,7 +281,6 @@ input[type=checkbox]{width:auto!important;padding:0!important;accent-color:var(-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 (function(){
-'use strict';
 const ORDER=['hr','sa','phr','ga','pay','bill','afz','chq','set'];
 const RECV=k=>k==='hr'||k==='phr';
 const SHORT={hr:'Clearance file',sa:'Sales Admin',be:'Business Excellence',it:'IT',aft:'A&F (Talha)',phr:'Pharma HR',ga:'Group Accounts',pay:'Payroll',bill:'Settlement bill',afz:'A&F (Tazul)',chq:'Cheque / Receipt',set:'Settlement'};
@@ -1028,6 +1028,164 @@ function openBulk(){
   L.replaceChildren(h('div',{class:'scrim',onclick:close}),modal);
 }
 
+/* ---------- full data: backup and upload ---------- */
+const flag=v=>/^(yes|y|true|1|x)$/i.test(String(v==null?'':v).trim());
+function tokDate(v){if(typeof v==='string'&&/^(done|n\/a)$/i.test(v.trim()))return v.trim().toLowerCase()==='done'?'Done':'N/A';return toISO(v)}
+function backupObject(){const o={};ALL.forEach(x=>{const r=Object.assign({},x.r,{co:x.co});delete r.by;o[x.key]=r});return o}
+function parseBackup(txt){
+  const d=JSON.parse(txt);let ent,dco='';
+  if(Array.isArray(d))ent=d.map(r=>['',r]);else if(d&&d.rows&&typeof d.rows==='object'&&!d.n){ent=Object.entries(d.rows);dco=d.co||''}else ent=Object.entries(d||{});
+  const recs=[];
+  ent.forEach(([k,r])=>{if(!r||typeof r!=='object'||!String(r.n||'').trim())return;
+    const row=Object.assign({},r);delete row.by;delete row.ts;
+    const co=r.co==='healthcare'||r.co==='pharma'?r.co:(dco||(/^H/i.test(k)?'healthcare':'pharma'));delete row.co;row.eid=normId(row.eid);
+    recs.push({co,key:k,row})});
+  return{recs};
+}
+function parseFullExcel(wb){
+  const recs=[];let used=0;
+  wb.SheetNames.forEach(sn=>{
+    const co=/health/i.test(sn)?'healthcare':/pharma/i.test(sn)?'pharma':null;if(!co)return;
+    const aoa=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''});
+    if(aoa.length<3)return;
+    const g=aoa[0],hd=aoa[1];
+    if(String(hd[0]).trim()!=='SL'||String(hd[2]).trim()!=='Name')return;
+    used++;
+    const names={};ORDER.forEach(k=>{names[(k==='chq'?'Cheque / Bank receipt':sname(k,co)).toUpperCase()]=k});
+    const col=[];let cur='',first=0;
+    for(let j=0;j<hd.length;j++){const t=String(g[j]==null?'':g[j]).trim();if(t!==''){cur=t.toUpperCase();first=j}col[j]={grp:cur,off:j-first}}
+    for(let i=2;i<aoa.length;i++){
+      const a=aoa[i],n=String(a[2]==null?'':a[2]).trim();if(!n)continue;
+      const row={n,eid:cleanId(a[1])};const sl=cleanId(a[0]);if(sl)row.sl=sl;
+      let ft=String(a[3]||'').trim();if(/\(settled\)$/i.test(ft)){row.stl=1;ft=ft.replace(/\s*\(settled\)$/i,'')}if(ft)row.ft=ft.toUpperCase();
+      const z=String(a[4]||'').trim();if(z)row.z=z;
+      for(let j=7;j<a.length;j++){
+        const v=a[j];if(v===''||v==null)continue;const c=col[j]||{},off=c.off;
+        if(c.grp==='REMARKS'){row.rm=String(v).trim();continue}
+        const k=names[c.grp];if(!k)continue;
+        if(k==='bill'){
+          if(off===0){const t=String(v).trim().toLowerCase();if(t.startsWith('pos'))row.bt='Positive';else if(t.startsWith('neg'))row.bt='Negative'}
+          else if(off===1){const x=Number(String(v).replace(/[, ]/g,''));if(!isNaN(x))row.ba=Math.abs(x)}
+          else if(off===2){const t=String(v).trim().toLowerCase();if(['pending','called','unreachable'].includes(t))row.cs=t}
+          else if(off===3){const d=toISO(v);if(d)row.bc=d}
+          else if(off===4)row.bm=String(v).trim();
+        }else if(k==='chq'){
+          const F=['cn','ca','ci','ce','cr','crd','cna','rb','rv','rd'][off];if(!F)continue;
+          if(F==='ca'){const x=Number(String(v).replace(/[, ]/g,''));if(!isNaN(x))row.ca=Math.abs(x)}
+          else if(['ci','ce','crd','rd'].includes(F)){const d=toISO(v);if(d)row[F]=d}
+          else if(F==='cr'||F==='cna'){if(flag(v))row[F]=1}
+          else row[F]=String(v).trim();
+        }else if(k==='set'){
+          if(off===0){if(/^done$/i.test(String(v).trim()))row.ss='done'}
+          else if(off===1){const d=toISO(v);if(d)row.sd=d}
+          else if(off===2){if(flag(v))row.pc=1}else if(off===3){if(flag(v))row.ro=1}else if(off===4){if(flag(v))row.ec=1}
+        }else{
+          const f=off===0?'s':off===1?'r':off===3?'c':'';if(!f)continue;
+          const d=f==='c'?String(v).trim():tokDate(v);if(!d)continue;
+          row.st=row.st||{};row.st[k]=row.st[k]||{};row.st[k][f]=d;
+        }
+      }
+      recs.push({co,key:'',row});
+    }
+  });
+  if(!used)return{err:'No sheet in the tracker export layout was found. Use a file from Export to Excel, or a Full data backup (.json).',recs};
+  return{recs};
+}
+function diffRow(old,row,over){
+  const p={};
+  for(const f in row){
+    if(f==='co'||f==='by'||f==='ts'||f==='key')continue;
+    const v=row[f];if(v===''||v==null)continue;
+    if(f==='st'){
+      for(const k in v)for(const x in v[k]){
+        const nv=v[k][x];if(nv===''||nv==null)continue;
+        const ov=((old.st||{})[k]||{})[x];
+        if(ov===''||ov==null||(over&&ov!==nv)){p.st=p.st||{};p.st[k]=p.st[k]||{};p.st[k][x]=nv}
+      }
+      continue;
+    }
+    const ov=old[f];
+    if(ov===''||ov==null||(over&&f!=='eid'&&f!=='sl'&&String(ov)!==String(v)))p[f]=v;
+  }
+  return Object.keys(p).length?p:null;
+}
+function openData(){
+  const L=$('layer');let recs=null,over=false,plan=null,armed=false;
+  const close=()=>{L.replaceChildren();renderDrawer()};
+  const out=h('p',{class:'fine',style:'margin:0'}),prev=h('div',{});
+  const go=h('button',{class:'btn primary',type:'button',id:'d-go',disabled:true,onclick:doImport},'Import');
+  function analyze(){
+    plan=null;armed=false;prev.replaceChildren();go.disabled=true;go.textContent='Import';
+    if(!recs)return;
+    const seen=new Set(),add=[],upd=[];let same=0,dup=0,cross=0;
+    const maps={};['pharma','healthcare'].forEach(c=>{const m={id:new Map(),nm:new Map()};ALL.filter(x=>x.co===c).forEach(x=>{const id=normId(x.r.eid);if(id)m.id.set(id,x);const n=(x.r.n||'').trim().toLowerCase();if(n&&!m.nm.has(n))m.nm.set(n,x)});maps[c]=m});
+    const other=c=>c==='pharma'?'healthcare':'pharma';
+    const nums={};['pharma','healthcare'].forEach(c=>{const a=ALL.filter(x=>x.co===c).map(x=>parseInt(x.r.sl,10)).filter(n=>!isNaN(n));nums[c]=(a.length?Math.max(...a):0)+1});
+    recs.forEach(rc=>{
+      const id=normId(rc.row.eid),sk=rc.co+'|'+(id||'n:'+rc.row.n.toLowerCase());
+      if(seen.has(sk)){dup++;return}seen.add(sk);
+      if(id&&maps[other(rc.co)].id.has(id)&&!maps[rc.co].id.has(id)){cross++;return}
+      const m=(id&&maps[rc.co].id.get(id))||(!id&&maps[rc.co].nm.get(rc.row.n.toLowerCase()))||null;
+      if(!m){add.push(rc);return}
+      const patch=diffRow(m.r,rc.row,over);
+      if(patch)upd.push({x:m,patch});else same++;
+    });
+    plan={add,upd,nums};
+    out.style.color='';
+    out.textContent=recs.length+' files read: '+add.length+' new, '+upd.length+' existing '+(over?'to update (values replaced)':'to fill blanks')+', '+same+' unchanged'+(dup?', '+dup+' repeated in the file skipped':'')+(cross?', '+cross+' skipped (ID exists in the other company)':'')+'.';
+    if(add.length)prev.append(h('div',{class:'pv'},h('table',{class:'rep'},h('thead',{},h('tr',{},['ID','Name','Company'].map(t=>h('th',{text:t})))),h('tbody',{},add.slice(0,8).map(r=>h('tr',{},[r.row.eid||'',r.row.n,COMPANY[r.co]].map(t=>h('td',{text:t}))))))),...(add.length>8?[h('p',{class:'fine',text:'and '+(add.length-8)+' more new files'})]:[]));
+    go.disabled=!(add.length||upd.length);
+    if(!go.disabled)go.textContent='Import '+(add.length+upd.length)+' files';
+  }
+  async function doImport(){
+    if(!plan||!db)return;
+    if(over&&!armed){armed=true;go.textContent='Click again to replace existing values';return}
+    go.disabled=true;go.textContent='Importing…';
+    try{
+      const now=Date.now(),by=myId?{by:myId}:{},bySid={};
+      plan.upd.forEach(({x,patch})=>{(bySid[x.sid]=bySid[x.sid]||{})[x.key]=Object.assign({},patch,{ts:now},by)});
+      for(const sid in bySid)await db.doc('shards/'+sid).update({rows:bySid[sid]});
+      const used=new Set(ALL.map(x=>x.key));let i=0;
+      for(const co of['pharma','healthcare']){
+        const list=plan.add.filter(a=>a.co===co);let sl=plan.nums[co];
+        for(let c=0;c<list.length;c+=150){
+          const rows={};
+          list.slice(c,c+150).forEach(rc=>{
+            let key=rc.key&&!used.has(rc.key)?rc.key:'N'+now.toString(36).toUpperCase()+(i++).toString(36).toUpperCase();used.add(key);
+            rows[key]=Object.assign({sl:rc.row.sl||String(sl++),ft:'CLEARANCE FILE'},rc.row,{co,ts:now},by);
+          });
+          await db.doc('shards/n_'+now.toString(36).toUpperCase()+'_'+co[0]+(c/150)).set({co,rows});
+        }
+      }
+      close();schedule();toast('Imported '+plan.add.length+' new and updated '+plan.upd.length+' existing files');
+    }catch(ex){out.style.color='var(--bad)';out.textContent='Import stopped ('+((ex&&ex.code)||'error')+'). Some rows may already be saved. Check the list, then upload again: matched files are never duplicated.';go.disabled=false;go.textContent='Retry import'}
+  }
+  const fileIn=h('input',{id:'d-f',type:'file',accept:'.json,.xlsx',onchange:async e=>{
+    const f=e.target.files&&e.target.files[0];recs=null;if(!f){analyze();return}
+    try{
+      let res;
+      if(/\.json$/i.test(f.name))res=parseBackup(await f.text());
+      else{if(!window.XLSX)throw new Error('xlsx');res=parseFullExcel(XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}))}
+      if(res.err){out.style.color='var(--bad)';out.textContent=res.err;analyze();return}
+      recs=res.recs;analyze();
+    }catch(ex){recs=null;analyze();out.style.color='var(--bad)';out.textContent=ex&&ex.message==='xlsx'?'The Excel library did not load. Reload the page.':'Could not read that file. Use a Full data backup (.json) or an Export to Excel file (.xlsx).'}
+  }});
+  const modal=h('div',{class:'modal wide',role:'dialog','aria-label':'Full data'},
+    h('h3',{text:'Full data: backup and upload'}),
+    h('div',{class:'rep'},h('h4',{text:'1. Download everything'}),
+      h('p',{class:'fine',style:'margin:0 0 8px',text:'The backup (.json) holds every file with all details and can be uploaded back here or loaded into Firebase. The Excel file is for reading and sharing.'}),
+      h('div',{class:'bar'},h('button',{class:'btn',type:'button',id:'d-bk',disabled:!downloads,onclick:async()=>{try{await downloads.save({filename:'DBL clearance backup '+todayISO()+'.json',data:new Blob([JSON.stringify(backupObject())],{type:'application/json'})})}catch(e){if(!e||e.code!=='declined')toast('Could not save the file')}}},'Download backup (.json)'),
+        h('button',{class:'btn',type:'button',disabled:!downloads,onclick:()=>exportExcel('all')},'Download all as Excel')),
+      h('h4',{text:'2. Upload full data'}),
+      h('p',{class:'fine',style:'margin:0 0 8px',text:'Accepts a backup (.json) or a tracker Excel file made with Export to Excel (both sheets, all steps). Files are matched by ID, new ones are added to the right company, and nothing is duplicated.'})),
+    canWrite?h('div',{},
+      h('div',{class:'fld'},h('label',{for:'d-m',text:'For files that already exist'}),h('select',{id:'d-m',onchange:e=>{over=e.target.value==='over';analyze()}},opt('fill','Only fill blanks (safe)',true),opt('over','Replace with uploaded values',false))),
+      h('div',{class:'fld'},h('label',{for:'d-f',text:'File (.json or .xlsx)'}),fileIn),
+      out,prev):h('p',{class:'fine',text:'Your access level is view-only, so uploads are turned off.'}),
+    h('div',{class:'actions'},canWrite?go:null,h('button',{class:'btn',type:'button',onclick:close},'Close')));
+  L.replaceChildren(h('div',{class:'scrim',onclick:close}),modal);
+}
+
 /* ---------- wiring ---------- */
 $('q').addEventListener('input',e=>{V.q=e.target.value.trim();V.page=0;renderTable();renderSummary()});
 [['fStatus','status'],['fBasis','basis'],['fDept','dept'],['fZone','zone'],['fType','type'],['fSort','sort']].forEach(([id,f])=>$(id).addEventListener('change',e=>{V[f]=e.target.value;V.page=0;renderAll()}));
@@ -1042,6 +1200,7 @@ $('thr').addEventListener('change',e=>{
 $('addBtn').addEventListener('click',()=>{if(db)openAdd()});
 $('reportBtn').addEventListener('click',()=>{if(db)openReport()});
 $('bulkBtn').addEventListener('click',()=>{if(db)openBulk()});
+$('dataBtn').addEventListener('click',()=>{if(db)openData()});
 document.querySelectorAll('th.sort').forEach(th=>th.addEventListener('click',()=>{V.sort=th.dataset.s;V.page=0;renderAll()}));
 $('clear').addEventListener('click',()=>{V.basis='started';V.from='';V.to='';V.dup=false;V.q='';V.dept='';V.zone='';V.type='';V.status='all';V.page=0;$('q').value='';renderAll()});
 $('exportBtn').addEventListener('click',e=>{e.stopPropagation();$('expMenu').hidden=!$('expMenu').hidden});
