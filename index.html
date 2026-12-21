@@ -239,6 +239,7 @@ input[type=checkbox]{width:auto!important;padding:0!important;accent-color:var(-
         </div></span>
       <button class="btn" id="reportBtn" type="button">Report</button>
       <button class="btn" id="bulkBtn" type="button">Bulk upload</button>
+      <button class="btn" id="sectBtn" type="button">Update a section</button>
       <button class="btn" id="dataBtn" type="button">Full data</button>
       <button class="btn primary" id="addBtn" type="button">Add file</button>
     </div>
@@ -446,7 +447,7 @@ function renderBanner(){
   if(!db)b.append(h('div',{class:'banner',text:'The shared data store is not available in this view, so no files can be shown.'}));
   else if(!canWrite)b.append(h('div',{class:'banner',text:'You can view this tracker but not edit it. Ask the owner for contributor access to update stages.'}));
   if(DUPS.size){const n=new Set(DUPS.values()).size;b.append(h('div',{class:'banner'},n+' employee ID'+(n>1?'s appear':' appears')+' more than once ('+DUPS.size+' files). Duplicates should be reviewed and the extra file deleted.',h('button',{class:'btn',type:'button',onclick:()=>{V.dup=!V.dup;V.page=0;renderAll()}},V.dup?'Show all files':'Show duplicates')))}
-  $('addBtn').disabled=!canWrite;$('bulkBtn').disabled=!canWrite;
+  $('addBtn').disabled=!canWrite;$('bulkBtn').disabled=!canWrite;$('sectBtn').disabled=!canWrite;
 }
 function renderTabs(){
   const t=$('tabs');t.replaceChildren();
@@ -1203,6 +1204,129 @@ function openData(){
   L.replaceChildren(h('div',{class:'scrim',onclick:close}),modal);
 }
 
+/* ---------- bulk update of one section ---------- */
+const STDF=(a,b)=>[['st.K.s',a,'tok',[]],['st.K.r',b,'tok',[]],['st.K.c','Comment','text',['comments','remark','remarks']]];
+const SECT=(()=>{
+  const std=(label,a,b)=>({label,f:STDF(a,b)});
+  return{
+    hr:std('Clearance file','Received','Sent onward'),
+    sa:std('Sales Admin (Ashik) / Pronoy','Sent','Received'),
+    phr:std('Pharma HR','Received','Sent onward'),
+    ga:std('Group Accounts','Sent','Received'),
+    pay:std('Payroll','Sent','Received'),
+    bill:{label:'Settlement bill details',f:[['bt','Amount type','bt',['type']],['ba','Amount (BDT)','num',['amount','billamount']],['cs','Call status','cs',['call']],['bc','Called on','date',['calleddate']],['bm','Remark','text',['remarkifany','remarks','comment']]]},
+    afz:std('Accounts & Finance (Tazul)','Sent','Received'),
+    chq:{label:'Cheque',f:[['cn','Cheque number','text',['chequeno','chequeno']],['ca','Cheque amount (BDT)','num',['amount','chequeamount']],['ci','Issue date','date',['chequeissuedate','issued']],['ce','Expiry date','date',['expirydate','chequeexpirydate','expiredate']],['cr','Cheque received','flag',['received']],['crd','Received on','date',['chequereceiveddate','receiveddate']],['cna','No cheque needed','flag',[]]]},
+    rcp:{label:'Employee payment (bank receipt)',f:[['ca','Amount received (BDT)','num',['amount','amountbdt']],['rb','Bank name','text',['bank']],['rv','Voucher no.','text',['voucherno','voucher']],['rd','Payment date','date',['date','receiptdate']]]},
+    set:{label:'Settlement',f:[['ss','Settlement status','ss',['status']],['sd','Settlement date','date',['date']],['pc','Provided certificate','flag',[]],['ro','Release order','flag',[]],['ec','Experience certificate','flag',[]],['rm','Remarks','text',['remark','comment']]]},
+    dr:{label:'Reason for delay',f:[['dr','Reason for delay','text',['reason','delayreason']]]}
+  };
+})();
+const normH=v=>String(v==null?'':v).toLowerCase().replace(/[^a-z0-9]/g,'');
+function sectFields(sec){return SECT[sec].f.map(([path,label,type,alts])=>({path:path.replace('K.',sec+'.'),label,type,keys:[normH(label),...alts.map(normH)]}))}
+function convertVal(type,v){
+  if(v===''||v==null)return '';
+  if(type==='date')return toISO(v);
+  if(type==='tok')return tokDate(v);
+  if(type==='text')return String(v).trim();
+  if(type==='num'){const x=Number(String(v).replace(/[, ]/g,''));return isNaN(x)?'':Math.abs(x)}
+  if(type==='flag')return flag(v)?1:'';
+  if(type==='bt'){const t=String(v).trim().toLowerCase();return t.startsWith('pos')?'Positive':t.startsWith('neg')?'Negative':''}
+  if(type==='cs'){const t=String(v).trim().toLowerCase();return ['pending','called','unreachable'].includes(t)?t:''}
+  if(type==='ss'){const t=String(v).trim().toLowerCase();return t==='done'?'done':t==='pending'?'pending':''}
+  return '';
+}
+function parseSection(ws,sec){
+  const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}),fs=sectFields(sec);
+  let hi=-1,idc=-1,cc=-1,map=[];
+  for(let i=0;i<Math.min(rows.length,20)&&hi<0;i++){
+    const hs=rows[i].map(normH),ic=hs.findIndex(t=>/^(id|employeeid|empid|employeecode|code)$/.test(t));
+    if(ic<0)continue;
+    const m=[];fs.forEach(f=>{const j=hs.findIndex((t,x)=>x!==ic&&f.keys.includes(t));if(j>=0)m.push({f,j})});
+    if(m.length){hi=i;idc=ic;map=m;cc=hs.findIndex(t=>t==='company')}
+  }
+  if(hi<0)return{err:'Could not find a header row with an ID column and at least one column of this section. Download the template.',recs:[]};
+  const recs=[];
+  for(let i=hi+1;i<rows.length;i++){
+    const r=rows[i],id=normId(r[idc]);if(!id)continue;
+    const patch={};
+    map.forEach(({f,j})=>{const v=convertVal(f.type,r[j]);if(v==='')return;const ks=f.path.split('.');let o=patch;ks.slice(0,-1).forEach(k=>{o=o[k]=o[k]||{}});o[ks[ks.length-1]]=v});
+    if(!Object.keys(patch).length)continue;
+    const co=cc>=0?(/health/i.test(r[cc])?'healthcare':/pharma/i.test(r[cc])?'pharma':''):'';
+    recs.push({id,co,patch});
+  }
+  return{recs,cols:map.map(m=>m.f.label)};
+}
+function openSection(){
+  const L=$('layer');let sec='bill',over=false,recs=null,cols=[],plan=null,armed=false;
+  const close=()=>{L.replaceChildren();renderDrawer()};
+  const out=h('p',{class:'fine',style:'margin:0'}),prev=h('div',{}),colsInfo=h('p',{class:'fine',style:'margin:0'});
+  const go=h('button',{class:'btn primary',type:'button',id:'s-go',disabled:true,onclick:doImport},'Update');
+  const showCols=()=>{colsInfo.textContent='Columns for this section: ID, '+sectFields(sec).map(f=>f.label).join(', ')+'. Only ID is required; empty cells are ignored.'};
+  function analyze(){
+    plan=null;armed=false;prev.replaceChildren();go.disabled=true;go.textContent='Update';out.style.color='';
+    if(!recs){out.textContent='';return}
+    const byId=new Map();ALL.forEach(x=>{const id=normId(x.r.eid);if(!id)return;const k=x.co+'|'+id;byId.set(k,x);if(!byId.has(id))byId.set(id,x)});
+    const seen=new Set(),upd=[],missing=[];let same=0,dup=0;
+    recs.forEach(rc=>{
+      if(seen.has(rc.co+'|'+rc.id)){dup++;return}seen.add(rc.co+'|'+rc.id);
+      const m=byId.get(rc.co?rc.co+'|'+rc.id:rc.id);
+      if(!m){missing.push(rc.id);return}
+      const patch=diffRow(m.r,rc.patch,over);
+      if(patch)upd.push({x:m,patch});else same++;
+    });
+    plan={upd};
+    out.textContent=recs.length+' rows read: '+upd.length+' files will be updated, '+same+' unchanged'+(missing.length?', '+missing.length+' IDs not found in the tracker (skipped)':'')+(dup?', '+dup+' repeated IDs skipped':'')+'.'+(missing.length?' Not found: '+missing.slice(0,6).join(', ')+(missing.length>6?'…':''):'');
+    if(upd.length)prev.append(h('div',{class:'pv'},h('table',{class:'rep'},h('thead',{},h('tr',{},['ID','Name','Fields changing'].map(t=>h('th',{text:t})))),h('tbody',{},upd.slice(0,8).map(u=>h('tr',{},[u.x.r.eid||'',u.x.r.n||'',Object.keys(u.patch).map(k=>k==='st'?Object.keys(u.patch.st).map(sk=>sshort(sk,u.x.co)).join(', '):k).join(', ')].map(t=>h('td',{text:t}))))))),...(upd.length>8?[h('p',{class:'fine',text:'and '+(upd.length-8)+' more files'})]:[]));
+    go.disabled=!upd.length;if(upd.length)go.textContent='Update '+upd.length+' files';
+  }
+  async function doImport(){
+    if(!plan||!db)return;
+    if(over&&!armed){armed=true;go.textContent='Click again to replace existing values';return}
+    go.disabled=true;go.textContent='Updating…';
+    try{
+      const now=Date.now(),by=myId?{by:myId}:{},bySid={};
+      plan.upd.forEach(({x,patch})=>{(bySid[x.sid]=bySid[x.sid]||{})[x.key]=Object.assign({},patch,{ts:now},by)});
+      for(const sid in bySid)await db.doc('shards/'+sid).update({rows:bySid[sid]});
+      close();schedule();toast('Updated '+plan.upd.length+' files ('+SECT[sec].label+')');
+    }catch(ex){out.style.color='var(--bad)';out.textContent='Update stopped ('+((ex&&ex.code)||'error')+'). Some files may already be updated. Upload the same file again to finish: values already saved are unchanged.';go.disabled=false;go.textContent='Retry'}
+  }
+  const fileIn=h('input',{id:'s-f',type:'file',accept:'.xlsx,.xls,.csv',onchange:async e=>{
+    const f=e.target.files&&e.target.files[0];recs=null;if(!f){analyze();return}
+    try{
+      if(!window.XLSX)throw new Error('xlsx');
+      const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+      let res=null;
+      for(const n of wb.SheetNames){const r=parseSection(wb.Sheets[n],sec);if(!r.err){res=r;break}res=res||r}
+      if(res.err){out.style.color='var(--bad)';out.textContent=res.err;analyze();out.style.color='var(--bad)';out.textContent=res.err;return}
+      recs=res.recs;cols=res.cols;analyze();
+    }catch(ex){recs=null;analyze();out.style.color='var(--bad)';out.textContent=ex&&ex.message==='xlsx'?'The Excel library did not load. Reload the page.':'Could not read that file. Use .xlsx or .csv.'}
+  }});
+  const secSel=h('select',{id:'s-sec',onchange:e=>{sec=e.target.value;showCols();if(fileIn.files&&fileIn.files[0])fileIn.dispatchEvent(new Event('change'))}},...Object.keys(SECT).map(k=>opt(k,SECT[k].label,k===sec)));
+  const tpl=async(all)=>{
+    if(!window.XLSX){toast('The Excel library did not load. Reload the page.');return}
+    const fs=sectFields(sec),head=['ID','Name (not imported)',...fs.map(f=>f.label)];
+    const list=all?ALL.filter(x=>x.co===V.co).sort((a,b)=>(parseInt(a.r.sl,10)||1e9)-(parseInt(b.r.sl,10)||1e9)):[];
+    const rows=all?list.map(x=>[/^\d+$/.test(x.r.eid||'')?Number(x.r.eid):(x.r.eid||''),x.r.n||'']):[['12345678','Employee name']];
+    const ws=XLSX.utils.aoa_to_sheet([head,...rows]);ws['!cols']=head.map((_,i)=>({wch:i===1?26:20}));
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Upload');
+    try{await downloads.save({filename:'DBL update template '+SECT[sec].label.replace(/[^A-Za-z0-9 ]/g,'')+(all?' '+COMPANY[V.co]:'')+'.xlsx',data:XLSX.write(wb,{bookType:'xlsx',type:'array'})})}catch(e){if(!e||e.code!=='declined')toast('Could not save the file')}
+  };
+  showCols();
+  const modal=h('div',{class:'modal wide',role:'dialog','aria-label':'Update a section'},
+    h('h3',{text:'Update one section for many employees'}),
+    h('p',{class:'fine',style:'margin:0',text:'Pick the section, upload an Excel or CSV file with an ID column plus that section\'s columns, and only that section is updated. Employees are matched by ID. New employees are not added here (use Bulk upload for that).'}),
+    h('div',{class:'g2'},
+      h('div',{class:'fld'},h('label',{for:'s-sec',text:'Section to update'}),secSel),
+      h('div',{class:'fld'},h('label',{for:'s-m',text:'For values already filled'}),h('select',{id:'s-m',onchange:e=>{over=e.target.value==='over';analyze()}},opt('fill','Only fill blanks (safe)',true),opt('over','Replace with uploaded values',false)))),
+    colsInfo,
+    h('div',{class:'bar'},h('button',{class:'btn',type:'button',disabled:!downloads,onclick:()=>tpl(false)},'Blank template'),h('button',{class:'btn',type:'button',disabled:!downloads,onclick:()=>tpl(true)},'Template with all '+COMPANY[V.co]+' employees')),
+    h('div',{class:'fld'},h('label',{for:'s-f',text:'File (.xlsx or .csv)'}),fileIn),
+    out,prev,
+    h('div',{class:'actions'},go,h('button',{class:'btn',type:'button',onclick:close},'Cancel')));
+  L.replaceChildren(h('div',{class:'scrim',onclick:close}),modal);
+}
+
 /* ---------- wiring ---------- */
 $('q').addEventListener('input',e=>{V.q=e.target.value.trim();V.page=0;renderTable();renderSummary()});
 [['fStatus','status'],['fBasis','basis'],['fDept','dept'],['fZone','zone'],['fType','type'],['fSort','sort']].forEach(([id,f])=>$(id).addEventListener('change',e=>{V[f]=e.target.value;V.page=0;renderAll()}));
@@ -1218,6 +1342,7 @@ $('addBtn').addEventListener('click',()=>{if(db)openAdd()});
 $('reportBtn').addEventListener('click',()=>{if(db)openReport()});
 $('bulkBtn').addEventListener('click',()=>{if(db)openBulk()});
 $('dataBtn').addEventListener('click',()=>{if(db)openData()});
+$('sectBtn').addEventListener('click',()=>{if(db)openSection()});
 document.querySelectorAll('th.sort').forEach(th=>th.addEventListener('click',()=>{V.sort=th.dataset.s;V.page=0;renderAll()}));
 $('clear').addEventListener('click',()=>{V.basis='started';V.from='';V.to='';V.dup=false;V.q='';V.dept='';V.zone='';V.type='';V.status='all';V.page=0;$('q').value='';renderAll()});
 $('exportBtn').addEventListener('click',e=>{e.stopPropagation();$('expMenu').hidden=!$('expMenu').hidden});
