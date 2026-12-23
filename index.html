@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Clearance Tracker</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body><title>Clearance Tracker</title>
+<meta name="claude:search" content="A shared HR employee clearance and settlement tracker with DBL Pharma and DBL Healthcare tabs. Staff record when each file is sent to and received from departments, settlement bills, cheques and bank receipts, then filter, report and export to Excel. Looks like a dashboard with a status table and a side drawer.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Public+Sans:wght@400;500;600;700&display=swap">
 <style>
@@ -85,7 +86,10 @@ button.kpi:hover{border-color:var(--accent)}
 .filters input,.filters select,.fld input,.fld select,.fld textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);min-width:0}
 .meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin:6px 0}
 .tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px}
-table{border-collapse:collapse;width:100%;min-width:1500px}
+table{border-collapse:collapse;width:100%;min-width:0}
+td.ft{max-width:150px}
+td.upd{white-space:nowrap}
+@media(max-width:1200px){.tablewrap th,.tablewrap td{padding-left:6px;padding-right:6px}td.nm{min-width:130px}td.ft{max-width:110px}.hide-md{display:none}.prog i{width:6px}}
 th{position:sticky;top:0;text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:9px 10px;background:var(--surface2);border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 tbody tr:hover{background:var(--surface2)}
@@ -164,12 +168,35 @@ header.top{padding:0 0 14px}
 .hero .btn.primary:hover{filter:brightness(1.06)}
 .hero .sync{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#e8f0f5}
 .hero .logo{border-color:transparent;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.hleft{flex:1 1 100%;justify-content:flex-start;order:3}
+header.top .brand{flex:1 1 auto}
+header.top .big{margin-left:auto;align-self:center}
+.btn.big{padding:11px 24px;font-size:15px;min-width:132px;border-radius:8px}
+.xmodal{width:min(520px,calc(100% - 32px));max-height:90vh;overflow:auto}
+.xstep{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:start}
+.xn{width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-weight:700;display:grid;place-items:center;margin-top:18px}
+.xdates{display:flex;gap:8px;align-items:center;margin-top:8px}
+.xdates input{flex:1;min-width:0}
+.xdates[hidden],.xdates [hidden]{display:none!important}
+.xfoot{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px}
+.xcount{font-size:14px}
+.xmore{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.xmore .fine{margin-right:auto}
+.xsec{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0;display:grid;gap:10px;min-width:0}
+.xsec h4{margin:0;font-size:13px;letter-spacing:.02em}
+.xsec .fine{margin:0}
+.xsec details>summary{cursor:pointer;font-weight:600;font-size:13px}
+.xsec details[open]>summary{margin-bottom:10px}
+.xrow{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;justify-content:space-between}
+.xrow>div{min-width:0;flex:1 1 220px}
+.xfoot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:6px}
+.xfoot .fine{margin:0;flex:1 1 200px}
 .menuwrap{position:relative}
 .menu{position:absolute;right:0;top:calc(100% + 8px);background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px;z-index:15;min-width:260px;display:grid;gap:2px}
 .menu button{text-align:left;background:none;border:0;padding:9px 11px;border-radius:7px;color:var(--fg);display:grid;gap:1px}
 .menu button:hover{background:var(--surface2)}
 .menu small{color:var(--muted);font-size:12px}
-.menu[hidden]{display:none}
+.menu[hidden],.xsec [hidden]{display:none!important}
 .deptbox{margin-bottom:10px;padding:8px 12px}.deptbox summary{cursor:pointer;font-weight:600;color:var(--accent)}.deptbox .pipeline{margin-top:10px}
 .copy{text-align:center;color:var(--muted);font-size:12px;padding:6px 8px 26px}
 .btn.danger{border-color:var(--bad);color:var(--bad)}.btn.danger:hover:not(:disabled){background:var(--bad-soft)}
@@ -229,19 +256,13 @@ input[type=checkbox]{width:auto!important;padding:0!important;accent-color:var(-
       <p class="sub">DBL Pharmaceuticals Ltd · HR clearance and settlement. <b>Sent</b> is the date a file went to a department, <b>Received</b> is the date it came back.</p>
       </div>
     </div>
-    <div class="actions">
+    <button class="btn primary big" id="addBtn" type="button">Add file</button>
+    <div class="actions hleft">
       <span class="sync" id="sync"><i></i><span>Connecting</span></span>
-      <span class="menuwrap"><button class="btn" id="exportBtn" type="button">Export to Excel</button>
-        <div class="menu" id="expMenu" hidden>
-          <button type="button" id="expView"><b>Current list</b><small>Only the files shown now, one sheet</small></button>
-          <button type="button" id="expAll"><b>All files</b><small>DBL Pharma and DBL Healthcare, one sheet each</small></button>
-          <button type="button" id="expDate"><b>By date or month</b><small>Pick a month or a date range</small></button>
-        </div></span>
+      <button class="btn" id="exportBtn" type="button">Export to Excel</button>
       <button class="btn" id="reportBtn" type="button">Report</button>
       <button class="btn" id="bulkBtn" type="button">Bulk upload</button>
       <button class="btn" id="sectBtn" type="button">Update a section</button>
-      <button class="btn" id="dataBtn" type="button">Full data</button>
-      <button class="btn primary" id="addBtn" type="button">Add file</button>
     </div>
   </header>
   <div class="tabs" role="tablist" id="tabs"></div>
@@ -264,8 +285,8 @@ input[type=checkbox]{width:auto!important;padding:0!important;accent-color:var(-
   <div class="tablewrap">
     <table>
       <thead>
-        <tr><th class="grp" colspan="5">INFORMATION</th><th class="grp" colspan="4">CLEARANCE STATUS</th></tr>
-        <tr><th class="sort" data-s="sl">SL</th><th>ID</th><th class="sort" data-s="name">Name</th><th class="hide-sm">File type</th><th class="hide-sm">Zone</th><th>Currently at</th><th class="sort" data-s="days">Days there</th><th class="hide-sm">Progress</th><th class="hide-sm">Next step</th></tr>
+        <tr><th class="grp" colspan="5">INFORMATION</th><th class="grp" colspan="5">CLEARANCE STATUS</th></tr>
+        <tr><th class="sort" data-s="sl">SL</th><th>ID</th><th class="sort" data-s="name">Name</th><th class="hide-sm hide-md">File type</th><th class="hide-sm">Zone</th><th>Currently at</th><th class="sort" data-s="days">Days there</th><th class="hide-sm">Progress</th><th class="hide-sm">Next step</th><th class="sort hide-sm" data-s="upd">Updated</th></tr>
       </thead>
       <tbody id="rows"></tbody>
     </table>
@@ -386,7 +407,11 @@ function analyze(r){
   return{idx,li,vord,hold,completed,state,since,days,stale,overdue:!completed&&!hold&&!stale&&days!=null&&days>thr};
 }
 function allDates(r){const o=[],st=r.st||{};for(const k in st)['s','r'].forEach(f=>{if(ISO.test((st[k]||{})[f]||''))o.push(st[k][f])});['bc','ci','crd','rd','sd','pre'].forEach(f=>{if(ISO.test(r[f]||''))o.push(r[f])});return o.sort()}
+const MON3=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function updISO(ts){if(!ts||isNaN(ts))return '';const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function fmtUpd(ts){const i=updISO(ts);return i?i.slice(8)+'-'+MON3[+i.slice(5,7)-1]+'-'+i.slice(0,4):'–'}
 function fileDate(r,basis){
+  if(basis==='updated')return updISO(r.ts);
   if(basis==='settled')return ISO.test(r.sd||'')?r.sd:'';
   const a=allDates(r);
   if(basis==='last')return a.length?a[a.length-1]:'';
@@ -564,9 +589,10 @@ function renderTable(){
     tb.append(h('tr',{class:'row'+(a.overdue?' late':''),onclick:()=>openRec(x.key)},
       h('td',{class:'mono',text:r.sl||''}),h('td',{class:'mono'},r.eid||'',DUPS.has(x.key)?h('span',{class:'pill bad',style:'margin-left:6px',title:'This ID appears more than once',text:'Duplicate'}):null),
       h('td',{class:'nm'},h('button',{type:'button',onclick:e=>{e.stopPropagation();openRec(x.key)}},r.n||'(no name)'),V.q?h('span',{class:'pill mute',style:'margin-left:6px',text:COMPANY[x.co]}):null),
-      h('td',{class:'ft hide-sm',text:ftLabel(r.ft)+(r.stl?' (settled)':'')}),h('td',{class:'hide-sm',text:r.z||''}),
+      h('td',{class:'ft hide-sm hide-md',text:ftLabel(r.ft)+(r.stl?' (settled)':'')}),h('td',{class:'hide-sm',text:r.z||''}),
       h('td',{},loc),h('td',{class:'days'+(a.overdue?' bad':''),text:dcell,title:a.stale?'No movement for over 180 days':''}),h('td',{class:'hide-sm'},progress(a,r)),
-      h('td',{class:'hide-sm'},act?h('button',{type:'button',class:'rowbtn',disabled:!canWrite,onclick:e=>{e.stopPropagation();quick(x.key)}},act.label):null)));
+      h('td',{class:'hide-sm'},act?h('button',{type:'button',class:'rowbtn',disabled:!canWrite,onclick:e=>{e.stopPropagation();quick(x.key)}},act.label):null),
+      h('td',{class:'hide-sm mono upd',text:fmtUpd(r.ts)})));
   });
   $('count').textContent=V.q?list.length+' matches in DBL Pharma and DBL Healthcare':list.length+' of '+inCo().length+' files';
   const em=$('empty');
@@ -718,7 +744,7 @@ function renderDrawer(){
   });
   body.append(h('section',{class:'stage'},h('div',{class:'sh'},h('b',{text:'Delete this employee file'})),h('p',{class:'fine',style:'margin:8px 0'},'Removes the file and all its dates from the shared tracker for everyone. This cannot be undone.'),h('button',{type:'button',class:'btn danger',id:'delBtn',disabled:dis,onclick:()=>confirmDelete(key)},'Delete employee file')));
   const by=r.by&&names[r.by];
-  if(r.ts)body.append(h('p',{class:'fine',text:'Last edited '+new Date(r.ts).toLocaleString()+(by?' by '+by:'')}));
+  if(r.ts)body.append(h('p',{class:'fine',text:'Updated '+fmtUpd(r.ts)+(by?' by '+by:'')}));
   const keys=listKeys(),pi=keys.indexOf(key);
   const nav=h('div',{class:'nav'},
     h('button',{class:'btn',type:'button',title:'Previous file in the list',disabled:pi<=0,onclick:()=>openRec(keys[pi-1])},'‹'),
@@ -763,6 +789,7 @@ function openAdd(){
   const dl=h('datalist',{id:'zl'},zonesFor(co).map(z=>h('option',{value:z})));
   const modal=h('form',{class:'modal',onsubmit:async e=>{
     e.preventDefault();
+    if(!normId(f.eid)){err.textContent='Enter the employee ID.';return}
     if(!f.n.trim()){err.textContent='Enter the employee name.';return}
     {const id=normId(f.eid),d=id&&ALL.find(z=>normId(z.r.eid)===id);if(d){err.textContent='ID '+id+' already belongs to '+(d.r.n||'another file')+' ('+COMPANY[d.co]+'). Duplicates are not allowed.';return}}
     const nums=ALL.filter(x=>x.co===co).map(x=>parseInt(x.r.sl,10)).filter(n=>!isNaN(n));
@@ -773,19 +800,19 @@ function openAdd(){
     catch(ex){err.textContent='Could not add the file ('+((ex&&ex.code)||'error')+').'}
   }},
     h('h3',{text:'Add a clearance file'}),
+    h('div',{class:'fld'},h('label',{for:'a-id',text:'Employee ID'}),h('input',{id:'a-id',required:true,inputmode:'numeric',oninput:e=>{f.eid=e.target.value;const id=normId(f.eid),d=id&&ALL.find(z=>normId(z.r.eid)===id);err.textContent=d?'Warning: ID '+id+' already belongs to '+(d.r.n||'another file')+' ('+COMPANY[d.co]+'). Duplicates are not allowed.':''}})),
     h('div',{class:'fld'},h('label',{for:'a-co',text:'Company'}),h('select',{id:'a-co',onchange:e=>{
       const old=defZ(co);co=e.target.value;
       if(!f.z||f.z===old){f.z=defZ(co);$('a-z').value=f.z}
       dl.replaceChildren(...zonesFor(co).map(z=>h('option',{value:z})));
     }},opt('pharma','DBL Pharma',co==='pharma'),opt('healthcare','DBL Healthcare',co==='healthcare'))),
-    h('div',{class:'fld'},h('label',{for:'a-id',text:'Employee ID'}),h('input',{id:'a-id',inputmode:'numeric',oninput:e=>{f.eid=e.target.value;const id=normId(f.eid),d=id&&ALL.find(z=>normId(z.r.eid)===id);err.textContent=d?'Warning: ID '+id+' already belongs to '+(d.r.n||'another file')+' ('+COMPANY[d.co]+'). Duplicates are not allowed.':''}})),
     h('div',{class:'fld'},h('label',{for:'a-n',text:'Name'}),h('input',{id:'a-n',required:true,oninput:e=>f.n=e.target.value})),
     h('div',{class:'fld'},h('label',{for:'a-ft',text:'File type'}),h('select',{id:'a-ft',onchange:e=>f.ft=e.target.value},types.map(t=>opt(t,t,t===f.ft)))),
     h('div',{class:'fld'},h('label',{for:'a-z',text:'Zone'}),h('input',{id:'a-z',list:'zl',value:f.z,oninput:e=>f.z=e.target.value}),dl),
     err,
     h('div',{class:'actions'},h('button',{class:'btn primary',type:'submit'},'Add file'),h('button',{class:'btn',type:'button',onclick:()=>{$('layer').replaceChildren();renderDrawer()}},'Cancel')));
   L.replaceChildren(h('div',{class:'scrim',onclick:()=>{L.replaceChildren();renderDrawer()}}),modal);
-  $('a-n').focus();
+  $('a-id').focus();
 }
 
 /* ---------- export ---------- */
@@ -794,7 +821,7 @@ const STDC=['Sent','Received','Days','Comment'],STDR=['Received','Sent onward','
 function makeSheet(list,co){
   const g=['INFORMATION','','','','','CURRENT STATUS',''],hd=['SL','ID','Name','File type','Zone','Currently at','Days there'];
   ORDER.forEach(k=>{const cols=k==='bill'?BILLC:k==='chq'?CHQC:k==='set'?SETC:RECV(k)?STDR:STDC;g.push((k==='chq'?'Cheque / Bank receipt':sname(k,co)).toUpperCase(),...cols.slice(1).map(()=>''));hd.push(...cols)});
-  g.push('REMARKS');hd.push('Remarks');
+  g.push('REMARKS','UPDATED');hd.push('Remarks','Updated Date');
   const rows=list.map(x=>{
     const r=x.r,a=ANA.get(x.key);
     const row=[r.sl||'',/^\d+$/.test(r.eid||'')?Number(r.eid):(r.eid||''),r.n||'',ftLabel(r.ft)+(r.stl?' (settled)':''),r.z||'',a.completed?'Completed':a.hold?'On hold (awaiting payment)':sshort(ORDER[a.idx],x.co),a.days==null?'':a.days];
@@ -804,7 +831,7 @@ function makeSheet(list,co){
       else if(k==='set')row.push(effSet(r)==='done'?'Done':'Pending',XD(r.sd),r.pc?'Yes':'',r.ro?'Yes':'',r.ec?'Yes':'');
       else{const s=stOf(r,k);row.push(XD(s.s),XD(s.r),ISO.test(s.s||'')&&ISO.test(s.r||'')?dayNum(s.r)-dayNum(s.s):'',s.c||'')}
     });
-    row.push(r.rm||'');return row;
+    row.push(r.rm||'',XD(updISO(r.ts)));return row;
   });
   const aoa=[g,hd,...rows],ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:true});
   const merges=[];let st=0;
@@ -899,34 +926,50 @@ function openReport(){
   L.replaceChildren(h('div',{class:'scrim',onclick:()=>{L.replaceChildren();renderDrawer()}}),modal);
 }
 
-/* ---------- export by date or month ---------- */
+/* ---------- export to Excel (panel) ---------- */
 function openExport(){
-  const L=$('layer');let cos='cur',basis=V.basis||'started',from=V.from,to=V.to;
+  const L=$('layer');let scope='view',mode='all',d1='',d2='',mo='';
   const close=()=>{L.replaceChildren();renderDrawer()};
-  const coList=()=>cos==='cur'?[V.co]:cos==='both'?['pharma','healthcare']:[cos];
-  const pick=co=>ALL.filter(x=>x.co===co&&inRange(x.r,basis,from,to));
-  const info=h('p',{class:'fine',style:'margin:0'}),go=h('button',{class:'btn primary',type:'button',id:'x-go'},'Download Excel');
-  const mon=h('input',{id:'x-m',type:'month'}),fi=h('input',{id:'x-f',type:'date',value:from}),ti=h('input',{id:'x-t',type:'date',value:to});
-  const upd=()=>{const n=coList().reduce((t,c)=>t+pick(c).length,0);info.textContent=n+' files match'+(from||to?'':' (no date set, so every file)');go.disabled=!n||!downloads};
-  mon.addEventListener('change',()=>{const v=mon.value;if(!v){from=to='';}else{const[y,m]=v.split('-').map(Number);from=v+'-01';to=v+'-'+p2(new Date(y,m,0).getDate())}fi.value=from;ti.value=to;upd()});
-  fi.addEventListener('change',()=>{from=fi.value;mon.value='';upd()});ti.addEventListener('change',()=>{to=ti.value;mon.value='';upd()});
+  const slcmp=(x,y)=>(parseInt(x.r.sl,10)||1e9)-(parseInt(y.r.sl,10)||1e9)||x.key.localeCompare(y.key);
+  const coList=()=>scope==='view'?[V.co]:scope==='both'?['pharma','healthcare']:[scope];
+  const base=co=>scope==='view'?sorted(inCo().filter(x=>matches(x))):ALL.filter(x=>x.co===co).sort(slcmp);
+  const range=()=>{
+    if(mode==='day')return [d1,d1];
+    if(mode==='range')return [d1,d2];
+    if(mode==='month'&&mo){const[y,m]=mo.split('-').map(Number);return [mo+'-01',mo+'-'+p2(new Date(y,m,0).getDate())]}
+    return ['',''];
+  };
+  const pick=co=>{const[f,t]=range();if(!f&&!t)return base(co);return base(co).filter(x=>{const u=updISO(x.r.ts);return u&&(!f||u>=f)&&(!t||u<=t)})};
+  const info=h('div',{class:'xcount'}),go=h('button',{class:'btn primary big',type:'button',id:'x-go'},'Download Excel');
+  const i1=h('input',{id:'x-d1',type:'date','aria-label':'Date'}),i2=h('input',{id:'x-d2',type:'date','aria-label':'To date'}),im=h('input',{id:'x-m',type:'month','aria-label':'Month'});
+  const dates=h('div',{class:'xdates'},i1,h('span',{class:'fine',id:'x-to',text:'to'}),i2,im);
+  const upd=()=>{
+    i1.hidden=!(mode==='day'||mode==='range');i2.hidden=mode!=='range';$('x-to')&&($('x-to').hidden=mode!=='range');im.hidden=mode!=='month';
+    dates.hidden=mode==='all';
+    const n=coList().reduce((t,c)=>t+pick(c).length,0);
+    info.replaceChildren(h('b',{text:String(n)}),' file'+(n===1?'':'s')+' will be exported');
+    go.disabled=!n||!downloads;
+  };
+  i1.addEventListener('change',()=>{d1=i1.value;upd()});i2.addEventListener('change',()=>{d2=i2.value;upd()});im.addEventListener('change',()=>{mo=im.value;upd()});
   go.addEventListener('click',async()=>{
-    if(!window.XLSX){toast('The Excel library did not load. Reload the page.');return}
-    const slcmp=(x,y)=>(parseInt(x.r.sl,10)||1e9)-(parseInt(y.r.sl,10)||1e9)||x.key.localeCompare(y.key);
+    if(!downloads){toast('Download is not available in this view');return}
+    if(!window.XLSX){toast('The Excel library did not load. Check your connection and reload the page.');return}
     const wb=XLSX.utils.book_new();wb.Props={Title:'DBL Clearance Tracker',Author:'Mehedi Hasan, Executive-HR',Company:'DBL Pharmaceuticals Ltd'};
-    coList().forEach(c=>XLSX.utils.book_append_sheet(wb,makeSheet(pick(c).sort(slcmp),c),COMPANY[c]));
-    const tag=mon.value||(from||to?(from||'start')+' to '+(to||'today'):'all dates');
-    try{await downloads.save({filename:'DBL clearance tracker '+(cos==='both'?'both companies':COMPANY[coList()[0]])+' '+tag+'.xlsx',data:XLSX.write(wb,{bookType:'xlsx',type:'array'})});close()}catch(e){if(!e||e.code!=='declined')toast('Could not save the file')}
+    coList().forEach(c=>XLSX.utils.book_append_sheet(wb,makeSheet(pick(c),c),COMPANY[c]));
+    const[f,t]=range();const tag=f||t?'updated '+(f===t?f:(f||'start')+' to '+(t||'today')):todayISO();
+    try{await downloads.save({filename:'DBL clearance tracker '+(scope==='view'?COMPANY[V.co]+' list':scope==='both'?'all files':COMPANY[scope])+' '+tag+'.xlsx',data:XLSX.write(wb,{bookType:'xlsx',type:'array'})});close()}catch(e){if(!e||e.code!=='declined')toast('Could not save the file')}
   });
-  const modal=h('div',{class:'modal wide',role:'dialog','aria-label':'Export by date or month'},
-    h('h3',{text:'Export by date or month'}),
-    h('div',{class:'g2'},
-      h('div',{class:'fld'},h('label',{for:'x-c',text:'Company'}),h('select',{id:'x-c',onchange:e=>{cos=e.target.value;upd()}},opt('cur','Current tab ('+COMPANY[V.co]+')',true),opt('both','Both companies',false))),
-      h('div',{class:'fld'},h('label',{for:'x-b',text:'Date to use'}),h('select',{id:'x-b',onchange:e=>{basis=e.target.value;upd()}},opt('started','Started at HR',basis==='started'),opt('last','Last movement',basis==='last'),opt('settled','Settled on',basis==='settled')))),
-    h('div',{class:'g2'},h('div',{class:'fld'},h('label',{for:'x-m',text:'Month'}),mon),h('div',{})),
-    h('div',{class:'g2'},h('div',{class:'fld'},h('label',{for:'x-f',text:'Or from date'}),fi),h('div',{class:'fld'},h('label',{for:'x-t',text:'to date'}),ti)),
-    info,
-    h('div',{class:'actions'},go,h('button',{class:'btn',type:'button',onclick:close},'Cancel')));
+  const modal=h('div',{class:'modal xmodal',role:'dialog','aria-label':'Export to Excel'},
+    h('h3',{text:'Export to Excel'}),
+    h('div',{class:'xstep'},h('span',{class:'xn',text:'1'}),h('div',{class:'fld'},h('label',{for:'x-c',text:'Which files'}),h('select',{id:'x-c',onchange:e=>{scope=e.target.value;upd()}},
+      opt('view','Current list ('+COMPANY[V.co]+', filters applied)',true),opt('pharma','All DBL Pharma files',false),opt('healthcare','All DBL Healthcare files',false),opt('both','Both companies',false)))),
+    h('div',{class:'xstep'},h('span',{class:'xn',text:'2'}),h('div',{class:'fld'},h('label',{for:'x-um',text:'Updated date'}),
+      h('select',{id:'x-um',onchange:e=>{mode=e.target.value;upd()}},opt('all','Export all',true),opt('day','Specific date',false),opt('range','Date range',false),opt('month','Month',false)),dates)),
+    h('div',{class:'xfoot'},info,go),
+    h('div',{class:'xmore'},h('span',{class:'fine',text:'Other options'}),
+      h('button',{class:'btn',type:'button',id:'dlList',disabled:!downloads,onclick:async()=>{await exportExcel('view');close()}},'Download current list'),
+      h('button',{class:'btn',type:'button',id:'dataBtn',onclick:()=>{if(db)openData()}},'Full data')),
+    h('div',{class:'actions'},h('button',{class:'btn',type:'button',onclick:close},'Close')));
   L.replaceChildren(h('div',{class:'scrim',onclick:close}),modal);
   upd();
 }
@@ -1341,15 +1384,10 @@ $('thr').addEventListener('change',e=>{
 $('addBtn').addEventListener('click',()=>{if(db)openAdd()});
 $('reportBtn').addEventListener('click',()=>{if(db)openReport()});
 $('bulkBtn').addEventListener('click',()=>{if(db)openBulk()});
-$('dataBtn').addEventListener('click',()=>{if(db)openData()});
 $('sectBtn').addEventListener('click',()=>{if(db)openSection()});
 document.querySelectorAll('th.sort').forEach(th=>th.addEventListener('click',()=>{V.sort=th.dataset.s;V.page=0;renderAll()}));
 $('clear').addEventListener('click',()=>{V.basis='started';V.from='';V.to='';V.dup=false;V.q='';V.dept='';V.zone='';V.type='';V.status='all';V.page=0;$('q').value='';renderAll()});
-$('exportBtn').addEventListener('click',e=>{e.stopPropagation();$('expMenu').hidden=!$('expMenu').hidden});
-$('expView').addEventListener('click',()=>{$('expMenu').hidden=true;exportExcel('view')});
-$('expAll').addEventListener('click',()=>{$('expMenu').hidden=true;exportExcel('all')});
-$('expDate').addEventListener('click',()=>{$('expMenu').hidden=true;if(db)openExport()});
-document.addEventListener('click',()=>{$('expMenu').hidden=true});
+$('exportBtn').addEventListener('click',()=>{if(db)openExport()});
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')&&!V.open){e.preventDefault();$('q').focus();return}if(e.key==='Escape'){if($('layer').querySelector('.modal')){$('layer').replaceChildren();renderDrawer()}else if(V.open)closeRec()}});
 
 function setSync(cls,txt){const s=$('sync');s.className='sync '+cls;s.lastChild.textContent=txt}
@@ -1359,7 +1397,6 @@ async function boot(){
   if(!api){setSync('err','Offline');return}
   try{[db,user,downloads]=await Promise.all([api.use('db'),api.use('user'),api.use('downloads')])}catch(e){}
   if(!db){setSync('err','Not connected');renderAll();return}
-  if(!downloads)$('exportBtn').parentNode.hidden=true;
   try{if(user){myId=await user.id();const w=await user.can('data.write');if(w===false)canWrite=false}}catch(e){}
   setSync('','Connecting');
   const slow=setTimeout(()=>{if(!loaded)setSync('err','Slow to connect')},10000);
@@ -1375,5 +1412,5 @@ async function boot(){
 boot();
 })();
 </script>
-
+</body></html>
 </body></html>
